@@ -3,6 +3,8 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import pg from "pg";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 
 dotenv.config();
 
@@ -10,16 +12,54 @@ const { Pool } = pg;
 
 const app = express();
 
+if (!process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL is missing.");
+}
+
+if (!process.env.OWNER_PASSWORD_HASH || !process.env.JWT_SECRET) {
+  throw new Error("Authentication environment variables are missing.");
+}
+
 app.use(cors());
 app.use(express.json());
 
-// Connect to Neon PostgreSQL
 const db = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: false,
-  },
 });
+
+// Authentication middleware
+const authenticateToken = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+
+  const token = authHeader?.startsWith("Bearer ")
+    ? authHeader.split(" ")[1]
+    : null;
+
+  if (!token) {
+    return res.status(401).json({
+      success: false,
+      message: "Authentication required.",
+    });
+  }
+
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+    if (decoded.role !== "owner") {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied.",
+      });
+    }
+
+    next();
+  } catch {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired token. Please log in again.",
+    });
+  }
+};
 
 // Home route
 app.get("/", (req, res) => {
@@ -29,8 +69,53 @@ app.get("/", (req, res) => {
   });
 });
 
-// Save location
-app.post("/location", async (req, res) => {
+// Login route
+app.post("/login", async (req, res) => {
+  try {
+    const { password } = req.body;
+
+    if (typeof password !== "string" || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Password is required.",
+      });
+    }
+
+    const passwordMatches = await bcrypt.compare(
+      password,
+      process.env.OWNER_PASSWORD_HASH
+    );
+
+    if (!passwordMatches) {
+      return res.status(401).json({
+        success: false,
+        message: "Incorrect password.",
+      });
+    }
+
+    const token = jwt.sign(
+      { role: "owner" },
+      process.env.JWT_SECRET,
+      { expiresIn: "12h" }
+    );
+
+    res.json({
+      success: true,
+      message: "Login successful!",
+      token,
+    });
+  } catch (error) {
+    console.error("Login error:", error.message);
+
+    res.status(500).json({
+      success: false,
+      message: "Login failed.",
+    });
+  }
+});
+
+// Save location - protected
+app.post("/location", authenticateToken, async (req, res) => {
   try {
     const { latitude, longitude, accuracy } = req.body;
 
@@ -73,8 +158,8 @@ app.post("/location", async (req, res) => {
   }
 });
 
-// Get location history
-app.get("/locations", async (req, res) => {
+// Get location history - protected
+app.get("/locations", authenticateToken, async (req, res) => {
   try {
     const { date } = req.query;
 
