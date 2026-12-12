@@ -16,16 +16,10 @@ app.use(express.json());
 // Connect to Neon PostgreSQL
 const db = new Pool({
   connectionString: process.env.DATABASE_URL,
+  ssl: {
+    rejectUnauthorized: false,
+  },
 });
-
-// Test database connection
-db.query("SELECT NOW()")
-  .then(() => {
-    console.log("Neon database connected successfully!");
-  })
-  .catch((error) => {
-    console.error("Database connection error:", error.message);
-  });
 
 // Home route
 app.get("/", (req, res) => {
@@ -64,16 +58,13 @@ app.post("/location", async (req, res) => {
       [latitude, longitude, accuracy ?? null]
     );
 
-    console.log("Location saved:", result.rows[0]);
-
     res.status(201).json({
       success: true,
       message: "Location saved successfully!",
       location: result.rows[0],
     });
-
   } catch (error) {
-    console.error("Registration error:", error);
+    console.error("Location save error:", error.message);
 
     res.status(500).json({
       success: false,
@@ -83,7 +74,6 @@ app.post("/location", async (req, res) => {
 });
 
 // Get location history
-
 app.get("/locations", async (req, res) => {
   try {
     const { date } = req.query;
@@ -111,7 +101,6 @@ app.get("/locations", async (req, res) => {
       success: true,
       locations: result.rows,
     });
-
   } catch (error) {
     console.error("History error:", error.message);
 
@@ -122,10 +111,13 @@ app.get("/locations", async (req, res) => {
   }
 });
 
+// Local development only
+if (process.env.NODE_ENV !== "production") {
+  const PORT = process.env.PORT || 5000;
 
+  app.listen(PORT, () => {
+    console.log(`PhoneTrack API running on http://localhost:${PORT}`);
+  });
+}
 
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(`PhoneTrack API running on http://localhost:${PORT}`);
-});
+export default app;
