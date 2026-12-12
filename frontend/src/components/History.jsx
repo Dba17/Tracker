@@ -1,5 +1,5 @@
-
 import { useEffect, useState } from "react";
+import { API_URL } from "../../config";
 
 import {
   MapContainer,
@@ -24,7 +24,7 @@ function History() {
 
       try {
         const response = await fetch(
-          `https://validation-latina-organizing-early.trycloudflare.com/locations?date=${date}`
+          `${API_URL}/locations?date=${date}`
         );
 
         const data = await response.json();

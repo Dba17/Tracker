@@ -1,6 +1,7 @@
-
 import { useState, useRef } from "react";
 import History from "./components/History";
+import { API_URL } from "./config";
+
 import {
   MapContainer,
   TileLayer,
@@ -10,8 +11,7 @@ import {
 
 import "./App.css";
 
-const API_URL =
-  "https://validation-latina-organizing-early.trycloudflare.com";
+
 
 function App() {
   const [location, setLocation] = useState(null);
