@@ -1,3 +1,4 @@
+
 import { useState, useRef } from "react";
 import History from "./components/History";
 import { API_URL } from "./config";
@@ -11,24 +12,72 @@ import {
 
 import "./App.css";
 
-
-
 function App() {
   const [location, setLocation] = useState(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [isTracking, setIsTracking] = useState(false);
 
-  // Stores the browser's tracking ID
+  // Authentication states
+  const [token, setToken] = useState("");
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+
+  // Stores browser tracking ID
   const watchId = useRef(null);
 
-  // Save a location to the backend
+  // Login
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoginError("");
+
+    try {
+      const response = await fetch(`${API_URL}/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Login failed.");
+      }
+
+      setToken(data.token);
+      setPassword("");
+      setLoginError("");
+      setMessage("Login successful!");
+    } catch (err) {
+      setLoginError(err.message);
+    }
+  };
+
+  // Logout
+  const handleLogout = () => {
+    if (watchId.current !== null) {
+      navigator.geolocation.clearWatch(watchId.current);
+      watchId.current = null;
+    }
+
+    setToken("");
+    setPassword("");
+    setLocation(null);
+    setIsTracking(false);
+    setError("");
+    setMessage("You have logged out.");
+  };
+
+  // Save location to backend
   const saveLocation = async (coordinates) => {
     try {
       const response = await fetch(`${API_URL}/location`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(coordinates),
       });
@@ -36,7 +85,7 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to save location");
+        throw new Error(data.message || "Failed to save location.");
       }
 
       setMessage("Location saved successfully!");
@@ -126,10 +175,45 @@ function App() {
     setMessage("Live tracking stopped.");
   };
 
+  // Login screen
+  if (!token) {
+    return (
+      <div className="app">
+        <h1>PhoneTrack</h1>
+        <p>Personal Phone Location Tracker</p>
+
+        <form onSubmit={handleLogin}>
+          <h2>Owner Login</h2>
+
+          <input
+            type="password"
+            placeholder="Enter your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+
+          <button type="submit">
+            Login
+          </button>
+
+          {loginError && (
+            <p className="error">{loginError}</p>
+          )}
+        </form>
+      </div>
+    );
+  }
+
+  // Main tracker
   return (
     <div className="app">
       <h1>PhoneTrack</h1>
       <p>Personal Phone Location Tracker</p>
+
+      <button onClick={handleLogout}>
+        Logout
+      </button>
 
       <button onClick={getLocation}>
         Get My Location
@@ -201,12 +285,12 @@ function App() {
               </Marker>
             </MapContainer>
           </div>
-
-          <hr />
-
-          <History />
         </>
       )}
+
+      <hr />
+
+      <History token={token} />
     </div>
   );
 }

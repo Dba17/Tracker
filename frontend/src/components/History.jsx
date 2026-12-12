@@ -1,5 +1,6 @@
+
 import { useEffect, useState } from "react";
-import { API_URL } from "../../config";
+import { API_URL } from "../config";
 
 import {
   MapContainer,
@@ -9,7 +10,7 @@ import {
   Polyline,
 } from "react-leaflet";
 
-function History() {
+function History({ token }) {
   const [locations, setLocations] = useState([]);
   const [date, setDate] = useState(
     new Date().toLocaleDateString("en-CA")
@@ -18,13 +19,20 @@ function History() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!token) return;
+
     const fetchHistory = async () => {
       setLoading(true);
       setError("");
 
       try {
         const response = await fetch(
-          `${API_URL}/locations?date=${date}`
+          `${API_URL}/locations?date=${date}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
 
         const data = await response.json();
@@ -42,7 +50,7 @@ function History() {
     };
 
     fetchHistory();
-  }, [date]);
+  }, [date, token]);
 
   // Arrange locations from oldest to newest
   const routeLocations = [...locations].reverse();
